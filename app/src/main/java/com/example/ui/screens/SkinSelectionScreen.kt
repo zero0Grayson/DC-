@@ -5,47 +5,33 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,10 +39,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.media.BitmapLoader
@@ -67,46 +62,63 @@ import com.example.model.BackgroundSkin
 import com.example.model.CharacterSkin
 import com.example.model.ObstacleSkin
 import com.example.model.SkinCategory
-import com.example.ui.components.AssetSpecCard
 import com.example.ui.components.CharacterPreviewBox
+import com.example.ui.components.FlootAppShell
+import com.example.ui.components.FlootBox
+import com.example.ui.components.FlootPrimaryButton
+import com.example.ui.components.FlootSecondaryButton
+import com.example.ui.components.FlootSubPageHeader
 import com.example.ui.components.ImageValidationPreviewDialog
-import com.example.ui.components.PipePairPreviewBox
+import com.example.ui.components.PipeSkinSideBySidePreview
 import com.example.ui.components.PixelBackgroundBackdrop
-import com.example.ui.components.PixelSquareBitmap
-import com.example.ui.theme.BatGold
-import com.example.ui.theme.GothamBorder
-import com.example.ui.theme.GothamMidnight
-import com.example.ui.theme.GothamSurface
-import com.example.ui.theme.GothamSurfaceVariant
-import com.example.ui.theme.InkPrimary
-import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.FlootBorder
+import com.example.ui.theme.FlootBorderCard
+import com.example.ui.theme.FlootBorderInput
+import com.example.ui.theme.FlootBorderLight
+import com.example.ui.theme.FlootBtnInk
+import com.example.ui.theme.FlootCard
+import com.example.ui.theme.FlootControlBg
+import com.example.ui.theme.FlootGold
+import com.example.ui.theme.FlootGoldAccent
+import com.example.ui.theme.FlootInkBright
+import com.example.ui.theme.FlootInkDim
+import com.example.ui.theme.FlootInkMuted
+import com.example.ui.theme.FlootInputBg
+import com.example.ui.theme.FlootSkinArtBg
+import com.example.ui.theme.FlootSurfaceDeep
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SkinSelectionScreen(
+    category: SkinCategory,
     appState: AppSettingsState,
     pendingImageUpload: Pair<CustomAssetSlot, ImageValidationResult>?,
     onApplyCharacter: (String) -> Unit,
     onApplyObstacle: (String) -> Unit,
     onApplyBackground: (String) -> Unit,
-    onRestoreDefaultBackground: () -> Unit,
     onSaveCustomPngName: (String) -> Unit,
     onSaveCustomGifName: (String) -> Unit,
     onPickImage: (Uri, CustomAssetSlot) -> Unit,
     onConfirmImageUpload: () -> Unit,
     onDismissImageUpload: () -> Unit,
     onPlayButtonSfx: () -> Unit,
-    onBack: () -> Unit
+    onBackToCategory: () -> Unit,
+    onBackToHome: () -> Unit
 ) {
     BackHandler {
         onPlayButtonSfx()
-        onBack()
+        onBackToCategory()
     }
 
-    var activeCategory by remember { mutableStateOf(SkinCategory.VIGILANTE) }
-    var previewCharId by remember { mutableStateOf<String?>(null) }
-    var previewObstacleId by remember { mutableStateOf<String?>(null) }
-    var previewBackgroundId by remember { mutableStateOf<String?>(null) }
+    var previewId by remember(category, appState) {
+        mutableStateOf(
+            when (category) {
+                SkinCategory.VIGILANTE -> appState.selectedCharacterId
+                SkinCategory.OBSTACLE -> appState.selectedObstacleId
+                SkinCategory.BACKGROUND -> appState.selectedBackgroundId
+            }
+        )
+    }
 
     var pendingSlotForPicker by remember { mutableStateOf<CustomAssetSlot?>(null) }
     val documentLauncher = rememberLauncherForActivityResult(
@@ -118,7 +130,7 @@ fun SkinSelectionScreen(
         }
     }
 
-    fun launchPickerFor(slot: CustomAssetSlot) {
+    fun launchPicker(slot: CustomAssetSlot) {
         onPlayButtonSfx()
         pendingSlotForPicker = slot
         val mime = if (slot == CustomAssetSlot.CHARACTER_GIF) arrayOf("image/gif") else arrayOf("image/png")
@@ -126,12 +138,26 @@ fun SkinSelectionScreen(
     }
 
     if (pendingImageUpload != null) {
+        val (slot, result) = pendingImageUpload
         ImageValidationPreviewDialog(
-            slot = pendingImageUpload.first,
-            result = pendingImageUpload.second,
+            slot = slot,
+            result = result,
             onConfirm = {
                 onPlayButtonSfx()
                 onConfirmImageUpload()
+                previewId = when (slot) {
+                    CustomAssetSlot.CHARACTER_PNG -> CharacterSkin.CUSTOM_PNG_ID
+                    CustomAssetSlot.CHARACTER_GIF -> CharacterSkin.CUSTOM_GIF_ID
+                    CustomAssetSlot.PIPE_CAP, CustomAssetSlot.PIPE_BODY -> {
+                        if (appState.customPipeCapPath != null || slot == CustomAssetSlot.PIPE_CAP) {
+                            if (appState.customPipeBodyPath != null || slot == CustomAssetSlot.PIPE_BODY) {
+                                ObstacleSkin.CUSTOM_ID
+                            } else previewId
+                        } else previewId
+                    }
+                    CustomAssetSlot.BACKGROUND_PNG -> BackgroundSkin.CUSTOM_ID
+                    else -> previewId
+                }
             },
             onDismiss = {
                 onPlayButtonSfx()
@@ -140,745 +166,647 @@ fun SkinSelectionScreen(
         )
     }
 
-    Scaffold(
-        containerColor = GothamMidnight,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                title = { Text("选择皮肤", fontWeight = FontWeight.Bold, color = BatGold) },
-                navigationIcon = {
-                    IconButton(
-                        onClick = { onPlayButtonSfx(); onBack() },
-                        modifier = Modifier.testTag("skins_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = InkPrimary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = GothamSurface)
-            )
+    val previewName = remember(category, previewId, appState) {
+        when (category) {
+            SkinCategory.VIGILANTE -> when (previewId) {
+                CharacterSkin.CUSTOM_PNG_ID -> appState.customPngName.trim().ifEmpty { CharacterSkin.DEFAULT_CUSTOM_PNG_NAME }
+                CharacterSkin.CUSTOM_GIF_ID -> appState.customGifName.trim().ifEmpty { CharacterSkin.DEFAULT_CUSTOM_GIF_NAME }
+                else -> CharacterSkin.builtIns.find { it.id == previewId }?.name ?: CharacterSkin.builtIns.first().name
+            }
+            SkinCategory.OBSTACLE -> when (previewId) {
+                ObstacleSkin.CUSTOM_ID -> "自定义障碍"
+                else -> ObstacleSkin.builtIns.find { it.id == previewId }?.name ?: ObstacleSkin.builtIns.first().name
+            }
+            SkinCategory.BACKGROUND -> when (previewId) {
+                BackgroundSkin.CUSTOM_ID -> "自定义背景"
+                else -> BackgroundSkin.builtIns.find { it.id == previewId }?.name ?: BackgroundSkin.builtIns.first().name
+            }
         }
-    ) { innerPadding ->
+    }
+
+    val canConfirm = remember(category, previewId, appState) {
+        when (category) {
+            SkinCategory.VIGILANTE -> when (previewId) {
+                CharacterSkin.CUSTOM_PNG_ID -> appState.customPngPath != null
+                CharacterSkin.CUSTOM_GIF_ID -> appState.customGifPath != null
+                else -> true
+            }
+            SkinCategory.OBSTACLE -> when (previewId) {
+                ObstacleSkin.CUSTOM_ID -> appState.customPipeCapPath != null && appState.customPipeBodyPath != null
+                else -> true
+            }
+            SkinCategory.BACKGROUND -> when (previewId) {
+                BackgroundSkin.CUSTOM_ID -> appState.customBgPath != null
+                else -> true
+            }
+        }
+    }
+
+    FlootAppShell(onLogoClick = {
+        onPlayButtonSfx()
+        onBackToHome()
+    }) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .widthIn(max = 680.dp)
         ) {
-            TabRow(
-                selectedTabIndex = activeCategory.ordinal,
-                containerColor = GothamSurface,
-                contentColor = BatGold,
-                indicator = { tabPositions ->
-                    TabRowDefaults.SecondaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(tabPositions[activeCategory.ordinal]),
-                        color = BatGold
-                    )
-                }
-            ) {
-                SkinCategory.entries.forEach { cat ->
-                    Tab(
-                        selected = activeCategory == cat,
-                        onClick = {
-                            onPlayButtonSfx()
-                            activeCategory = cat
-                        },
-                        text = {
-                            Text(
-                                text = cat.title,
-                                fontWeight = if (activeCategory == cat) FontWeight.Bold else FontWeight.Normal,
-                                color = if (activeCategory == cat) BatGold else InkSecondary
-                            )
-                        },
-                        modifier = Modifier.testTag("skin_tab_${cat.name.lowercase()}")
-                    )
-                }
-            }
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 580.dp)
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(top = 18.dp, bottom = 18.dp)
             ) {
-                when (activeCategory) {
-                    SkinCategory.VIGILANTE -> {
-                        VigilanteCategoryContent(
-                            appState = appState,
-                            previewCharId = previewCharId,
-                            onPreviewChar = { id ->
-                                onPlayButtonSfx()
-                                previewCharId = id
-                            },
-                            onConfirmApply = { id ->
-                                onPlayButtonSfx()
-                                onApplyCharacter(id)
-                                previewCharId = null
-                            },
-                            onCancelPreview = {
-                                onPlayButtonSfx()
-                                previewCharId = null
-                            },
-                            onSaveCustomPngName = {
-                                onPlayButtonSfx()
-                                onSaveCustomPngName(it)
-                            },
-                            onSaveCustomGifName = {
-                                onPlayButtonSfx()
-                                onSaveCustomGifName(it)
-                            },
-                            onUploadPng = { launchPickerFor(CustomAssetSlot.CHARACTER_PNG) },
-                            onUploadGif = { launchPickerFor(CustomAssetSlot.CHARACTER_GIF) }
-                        )
+                FlootSubPageHeader(
+                    backLabel = "返回分类",
+                    kicker = "CHOOSE YOUR STYLE",
+                    title = "选择${category.title}",
+                    subtitle = "点选项目进行预览，确认后才会应用",
+                    onBack = {
+                        onPlayButtonSfx()
+                        onBackToCategory()
+                    },
+                    backTestTag = "skins_back_button"
+                )
+
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val columns = when {
+                        maxWidth >= 620.dp -> 4
+                        maxWidth >= 460.dp -> 3
+                        else -> 2
                     }
-                    SkinCategory.OBSTACLE -> {
-                        ObstacleCategoryContent(
+
+                    when (category) {
+                        SkinCategory.VIGILANTE -> VigilanteGridContent(
+                            columns = columns,
                             appState = appState,
-                            previewObstacleId = previewObstacleId,
-                            onPreviewObstacle = { id ->
+                            previewId = previewId,
+                            onSelectPreview = { id ->
                                 onPlayButtonSfx()
-                                previewObstacleId = id
+                                previewId = id
                             },
-                            onConfirmApply = { id ->
-                                onPlayButtonSfx()
-                                onApplyObstacle(id)
-                                previewObstacleId = null
-                            },
-                            onCancelPreview = {
-                                onPlayButtonSfx()
-                                previewObstacleId = null
-                            },
-                            onUploadCap = { launchPickerFor(CustomAssetSlot.PIPE_CAP) },
-                            onUploadBody = { launchPickerFor(CustomAssetSlot.PIPE_BODY) }
+                            onSaveCustomPngName = onSaveCustomPngName,
+                            onSaveCustomGifName = onSaveCustomGifName,
+                            onUploadPng = { launchPicker(CustomAssetSlot.CHARACTER_PNG) },
+                            onUploadGif = { launchPicker(CustomAssetSlot.CHARACTER_GIF) }
                         )
-                    }
-                    SkinCategory.BACKGROUND -> {
-                        BackgroundCategoryContent(
+
+                        SkinCategory.OBSTACLE -> ObstacleGridContent(
+                            columns = columns,
                             appState = appState,
-                            previewBackgroundId = previewBackgroundId,
-                            onPreviewBackground = { id ->
+                            previewId = previewId,
+                            onSelectPreview = { id ->
                                 onPlayButtonSfx()
-                                previewBackgroundId = id
+                                previewId = id
                             },
-                            onConfirmApply = { id ->
+                            onUploadCap = { launchPicker(CustomAssetSlot.PIPE_CAP) },
+                            onUploadBody = { launchPicker(CustomAssetSlot.PIPE_BODY) }
+                        )
+
+                        SkinCategory.BACKGROUND -> BackgroundGridContent(
+                            columns = columns,
+                            appState = appState,
+                            previewId = previewId,
+                            onSelectPreview = { id ->
                                 onPlayButtonSfx()
-                                onApplyBackground(id)
-                                previewBackgroundId = null
+                                previewId = id
                             },
-                            onCancelPreview = {
-                                onPlayButtonSfx()
-                                previewBackgroundId = null
-                            },
-                            onRestoreDefaultBackground = {
-                                onPlayButtonSfx()
-                                previewBackgroundId = null
-                                onRestoreDefaultBackground()
-                            },
-                            onUploadBg = { launchPickerFor(CustomAssetSlot.BACKGROUND_PNG) }
+                            onUploadBg = { launchPicker(CustomAssetSlot.BACKGROUND_PNG) }
                         )
                     }
                 }
+            }
+
+            // Sticky bottom previewBar
+            HorizontalDivider(color = FlootBorder, thickness = 1.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(FlootSurfaceDeep)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "当前预览",
+                        color = FlootInkDim,
+                        fontSize = 10.sp
+                    )
+                    Text(
+                        text = previewName,
+                        color = Color(0xFFF7EDD4),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                FlootSecondaryButton(
+                    text = "取消",
+                    height = 44.dp,
+                    onClick = {
+                        onPlayButtonSfx()
+                        onBackToCategory()
+                    },
+                    modifier = Modifier.testTag("cancel_skin_preview")
+                )
+
+                FlootPrimaryButton(
+                    text = "确认使用",
+                    icon = Icons.Filled.Check,
+                    height = 44.dp,
+                    fontSize = 14.sp,
+                    enabled = canConfirm,
+                    onClick = {
+                        onPlayButtonSfx()
+                        when (category) {
+                            SkinCategory.VIGILANTE -> onApplyCharacter(previewId)
+                            SkinCategory.OBSTACLE -> onApplyObstacle(previewId)
+                            SkinCategory.BACKGROUND -> onApplyBackground(previewId)
+                        }
+                        onBackToCategory()
+                    },
+                    modifier = Modifier.testTag("confirm_skin_apply")
+                )
             }
         }
     }
 }
 
 @Composable
-private fun VigilanteCategoryContent(
+private fun VigilanteGridContent(
+    columns: Int,
     appState: AppSettingsState,
-    previewCharId: String?,
-    onPreviewChar: (String) -> Unit,
-    onConfirmApply: (String) -> Unit,
-    onCancelPreview: () -> Unit,
+    previewId: String,
+    onSelectPreview: (String) -> Unit,
     onSaveCustomPngName: (String) -> Unit,
     onSaveCustomGifName: (String) -> Unit,
     onUploadPng: () -> Unit,
     onUploadGif: () -> Unit
 ) {
-    val activeChar = appState.resolveActiveCharacter()
-    val customPngSkin = CharacterSkin.CustomStaticPng(appState.customPngName, appState.customPngPath)
-    val customGifSkin = CharacterSkin.CustomDynamicGif(appState.customGifName, appState.customGifPath)
-    val allTenCharacters: List<CharacterSkin> = CharacterSkin.builtIns + customPngSkin + customGifSkin
-
-    val previewSkin = previewCharId?.let { id -> allTenCharacters.find { it.id == id } }
-
-    // Preview + Confirm Panel (strictly requires confirmation before applying)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = GothamSurface),
-        border = BorderStroke(1.5.dp, if (previewSkin != null) BatGold else GothamBorder),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = if (previewSkin != null) "预览义警（需点击确认才正式应用）" else "当前已应用义警：${activeChar.name}",
-                color = if (previewSkin != null) BatGold else InkSecondary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            val shown = previewSkin ?: activeChar
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CharacterSkin.builtIns.chunked(columns).forEach { rowItems ->
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(84.dp)
-                        .background(GothamMidnight, RoundedCornerShape(10.dp))
-                        .border(1.dp, GothamBorder, RoundedCornerShape(10.dp))
-                        .padding(6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CharacterPreviewBox(character = shown, modifier = Modifier.fillMaxSize())
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(shown.name, color = InkPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = when (shown) {
-                            is CharacterSkin.BuiltIn -> "内置静态角色（名称不可编辑）"
-                            is CharacterSkin.CustomStaticPng -> "独立静态 PNG 自定义角色"
-                            is CharacterSkin.CustomDynamicGif -> "独立动态 GIF 自定义角色（循环播放）"
-                        },
-                        color = InkSecondary,
-                        fontSize = 12.sp
-                    )
-                }
-            }
-
-            if (previewSkin != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                val canApply = when (previewSkin) {
-                    is CharacterSkin.BuiltIn -> true
-                    is CharacterSkin.CustomStaticPng -> previewSkin.filePath != null
-                    is CharacterSkin.CustomDynamicGif -> previewSkin.filePath != null
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = onCancelPreview,
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("cancel_char_preview"),
-                        border = BorderStroke(1.dp, GothamBorder)
+                rowItems.forEach { skin ->
+                    SkinGridCard(
+                        name = skin.name,
+                        isSelected = previewId == skin.id,
+                        onClick = { onSelectPreview(skin.id) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("char_card_${skin.id}")
                     ) {
-                        Text("取消预览", color = InkPrimary)
+                        CharacterPreviewBox(character = skin, modifier = Modifier.fillMaxSize())
                     }
-                    Button(
-                        onClick = { onConfirmApply(previewSkin.id) },
-                        enabled = canApply,
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("confirm_char_apply"),
-                        colors = ButtonDefaults.buttonColors(containerColor = BatGold, contentColor = GothamMidnight)
-                    ) {
-                        Text(if (canApply) "确认应用" else "请先上传图片", fontWeight = FontWeight.Bold)
-                    }
+                }
+                repeat(columns - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
-    }
 
-    Text("内置 8 位义警（点击预览）", color = InkSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-
-    // 2-column grid of the 8 built-in characters
-    CharacterSkin.builtIns.chunked(2).forEach { rowItems ->
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            rowItems.forEach { item ->
-                CharacterChoiceCard(
-                    skin = item,
-                    isApplied = appState.selectedCharacterId == item.id,
-                    isPreviewing = previewCharId == item.id,
-                    onClick = { onPreviewChar(item.id) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-
-    // Independent Custom Static PNG Slot
-    Text("自定义静态角色槽位 (PNG)", color = BatGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CharacterChoiceCard(
-            skin = customPngSkin,
-            isApplied = appState.selectedCharacterId == customPngSkin.id,
-            isPreviewing = previewCharId == customPngSkin.id,
-            onClick = { onPreviewChar(customPngSkin.id) },
-            modifier = Modifier.fillMaxWidth()
+        // Custom static PNG nickname + upload + preview card
+        CustomNicknameEditorCard(
+            label = "静态自定义角色昵称（最多8字）",
+            value = appState.customPngName,
+            onValueChange = onSaveCustomPngName,
+            testTag = "custom_png_nickname_input"
         )
-    }
-    NicknameEditorRow(
-        label = "静态角色昵称（最多8字符）",
-        currentName = appState.customPngName,
-        testTag = "custom_png_nickname_input",
-        onSave = {
-            onSaveCustomPngName(it)
-        }
-    )
-    AssetSpecCard(
-        slot = CustomAssetSlot.CHARACTER_PNG,
-        onPickFile = onUploadPng,
-        buttonText = if (appState.customPngPath == null) "上传静态 PNG 角色" else "替换静态 PNG 角色",
-        buttonTestTag = "upload_custom_png_button"
-    )
 
-    // Independent Custom Dynamic GIF Slot
-    Spacer(modifier = Modifier.height(6.dp))
-    Text("额外自定义动态角色槽位 (GIF)", color = BatGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-    CharacterChoiceCard(
-        skin = customGifSkin,
-        isApplied = appState.selectedCharacterId == customGifSkin.id,
-        isPreviewing = previewCharId == customGifSkin.id,
-        onClick = { onPreviewChar(customGifSkin.id) },
-        modifier = Modifier.fillMaxWidth()
-    )
-    NicknameEditorRow(
-        label = "动态 GIF 角色昵称（最多8字符）",
-        currentName = appState.customGifName,
-        testTag = "custom_gif_nickname_input",
-        onSave = {
-            onSaveCustomGifName(it)
-        }
-    )
-    AssetSpecCard(
-        slot = CustomAssetSlot.CHARACTER_GIF,
-        onPickFile = onUploadGif,
-        buttonText = if (appState.customGifPath == null) "上传动态 GIF 角色" else "替换动态 GIF 角色",
-        buttonTestTag = "upload_custom_gif_button"
-    )
-}
-
-@Composable
-private fun CharacterChoiceCard(
-    skin: CharacterSkin,
-    isApplied: Boolean,
-    isPreviewing: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val borderColor = when {
-        isPreviewing -> BatGold
-        isApplied -> InkPrimary
-        else -> GothamBorder
-    }
-    Card(
-        modifier = modifier
-            .clickable(onClick = onClick)
-            .testTag("char_card_${skin.id}"),
-        colors = CardDefaults.cardColors(containerColor = GothamSurface),
-        border = BorderStroke(if (isPreviewing || isApplied) 2.dp else 1.dp, borderColor),
-        shape = RoundedCornerShape(10.dp)
-    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
+            CustomUploadTile(
+                title = "上传静态自定义角色",
+                subtitle = "256×256 · 透明 PNG",
+                onClick = onUploadPng,
                 modifier = Modifier
-                    .size(54.dp)
-                    .background(GothamMidnight, RoundedCornerShape(8.dp))
-                    .padding(4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CharacterPreviewBox(character = skin, modifier = Modifier.fillMaxSize())
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = skin.name,
-                    color = InkPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    .weight(1f)
+                    .testTag("upload_custom_png_button")
+            )
+            if (appState.customPngPath != null) {
+                val pngSkin = CharacterSkin.CustomStaticPng(
+                    name = appState.customPngName.trim().ifEmpty { CharacterSkin.DEFAULT_CUSTOM_PNG_NAME },
+                    filePath = appState.customPngPath
                 )
-                Text(
-                    text = when {
-                        isApplied -> "使用中"
-                        isPreviewing -> "预览中"
-                        skin.isAnimatedGif -> "动态 GIF"
-                        skin.isCustom -> "静态 PNG"
-                        else -> "点击预览"
-                    },
-                    color = if (isApplied || isPreviewing) BatGold else InkSecondary,
-                    fontSize = 11.sp
-                )
-            }
-            if (isApplied) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "使用中",
-                    tint = BatGold,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NicknameEditorRow(
-    label: String,
-    currentName: String,
-    testTag: String,
-    onSave: (String) -> Unit
-) {
-    var draft by remember(currentName) { mutableStateOf(currentName) }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        OutlinedTextField(
-            value = draft,
-            onValueChange = { input ->
-                if (input.length <= CharacterSkin.MAX_CUSTOM_NICKNAME_LENGTH) {
-                    draft = input
+                SkinGridCard(
+                    name = pngSkin.name,
+                    isSelected = previewId == CharacterSkin.CUSTOM_PNG_ID,
+                    onClick = { onSelectPreview(CharacterSkin.CUSTOM_PNG_ID) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("char_card_${CharacterSkin.CUSTOM_PNG_ID}")
+                ) {
+                    CharacterPreviewBox(character = pngSkin, modifier = Modifier.fillMaxSize())
                 }
-            },
-            label = { Text(label, fontSize = 12.sp) },
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = BatGold,
-                unfocusedBorderColor = GothamBorder,
-                focusedTextColor = InkPrimary,
-                unfocusedTextColor = InkPrimary
-            ),
-            modifier = Modifier
-                .weight(1f)
-                .testTag(testTag)
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+
+        // Custom dynamic GIF nickname + upload + preview card
+        CustomNicknameEditorCard(
+            label = "动态自定义角色昵称（最多8字）",
+            value = appState.customGifName,
+            onValueChange = onSaveCustomGifName,
+            testTag = "custom_gif_nickname_input"
         )
-        Button(
-            onClick = { onSave(draft) },
-            modifier = Modifier.height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = GothamSurfaceVariant, contentColor = BatGold),
-            border = BorderStroke(1.dp, BatGold)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("保存昵称", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            CustomUploadTile(
+                title = "上传动态自定义角色",
+                subtitle = "256×256 · GIF · 最大5 MB · 循环播放",
+                onClick = onUploadGif,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("upload_custom_gif_button")
+            )
+            if (appState.customGifPath != null) {
+                val gifSkin = CharacterSkin.CustomDynamicGif(
+                    name = appState.customGifName.trim().ifEmpty { CharacterSkin.DEFAULT_CUSTOM_GIF_NAME },
+                    filePath = appState.customGifPath
+                )
+                SkinGridCard(
+                    name = gifSkin.name,
+                    isSelected = previewId == CharacterSkin.CUSTOM_GIF_ID,
+                    onClick = { onSelectPreview(CharacterSkin.CUSTOM_GIF_ID) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("char_card_${CharacterSkin.CUSTOM_GIF_ID}")
+                ) {
+                    CharacterPreviewBox(character = gifSkin, modifier = Modifier.fillMaxSize())
+                }
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
         }
     }
 }
 
 @Composable
-private fun ObstacleCategoryContent(
+private fun ObstacleGridContent(
+    columns: Int,
     appState: AppSettingsState,
-    previewObstacleId: String?,
-    onPreviewObstacle: (String) -> Unit,
-    onConfirmApply: (String) -> Unit,
-    onCancelPreview: () -> Unit,
+    previewId: String,
+    onSelectPreview: (String) -> Unit,
     onUploadCap: () -> Unit,
     onUploadBody: () -> Unit
 ) {
-    val activeObstacle = appState.resolveActiveObstacle()
-    val customObstacle = ObstacleSkin.Custom(appState.customPipeCapPath, appState.customPipeBodyPath)
-    val allObstacles: List<ObstacleSkin> = ObstacleSkin.builtIns + customObstacle
-    val previewSkin = previewObstacleId?.let { id -> allObstacles.find { it.id == id } }
-    val shown = previewSkin ?: activeObstacle
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = GothamSurface),
-        border = BorderStroke(1.5.dp, if (previewSkin != null) BatGold else GothamBorder),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = if (previewSkin != null) "预览障碍拼接效果（需点击确认才正式应用）" else "当前已应用障碍：${activeObstacle.name}",
-                color = if (previewSkin != null) BatGold else InkSecondary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 86.dp, height = 112.dp)
-                        .background(GothamMidnight, RoundedCornerShape(8.dp))
-                        .border(1.dp, GothamBorder, RoundedCornerShape(8.dp))
-                        .padding(4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    PipePairPreviewBox(obstacle = shown, modifier = Modifier.fillMaxSize())
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(shown.name, color = InkPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("上方使用反向端头连接柱身向上延伸；下方使用正向端头连接柱身向下延伸。", color = InkSecondary, fontSize = 12.sp)
-                }
-            }
-            if (previewSkin != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                val canApply = previewSkin !is ObstacleSkin.Custom ||
-                    (previewSkin.capPath != null && previewSkin.bodyPath != null)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = onCancelPreview,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        border = BorderStroke(1.dp, GothamBorder)
-                    ) {
-                        Text("取消预览", color = InkPrimary)
-                    }
-                    Button(
-                        onClick = { onConfirmApply(previewSkin.id) },
-                        enabled = canApply,
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("confirm_obstacle_apply"),
-                        colors = ButtonDefaults.buttonColors(containerColor = BatGold, contentColor = GothamMidnight)
-                    ) {
-                        Text(if (canApply) "确认应用" else "需同时上传端头与柱身", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                }
-            }
-        }
-    }
-
-    Text("内置 4 套障碍（点击预览）", color = InkSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-    ObstacleSkin.builtIns.forEach { obs ->
-        val isApplied = appState.selectedObstacleId == obs.id
-        val isPrev = previewObstacleId == obs.id
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onPreviewObstacle(obs.id) }
-                .testTag("obstacle_card_${obs.id}"),
-            colors = CardDefaults.cardColors(containerColor = GothamSurface),
-            border = BorderStroke(if (isPrev || isApplied) 2.dp else 1.dp, if (isPrev) BatGold else if (isApplied) InkPrimary else GothamBorder),
-            shape = RoundedCornerShape(10.dp)
-        ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ObstacleSkin.builtIns.chunked(columns).forEach { rowItems ->
             Row(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier.size(width = 52.dp, height = 66.dp).background(GothamMidnight, RoundedCornerShape(6.dp)).padding(3.dp)
-                ) {
-                    PipePairPreviewBox(obstacle = obs, modifier = Modifier.fillMaxSize())
+                rowItems.forEach { obs ->
+                    SkinGridCard(
+                        name = obs.name,
+                        isSelected = previewId == obs.id,
+                        onClick = { onSelectPreview(obs.id) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("obstacle_card_${obs.id}")
+                    ) {
+                        PipeSkinSideBySidePreview(obstacle = obs, modifier = Modifier.fillMaxSize())
+                    }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(obs.name, color = InkPrimary, fontWeight = FontWeight.Bold)
-                    Text(if (isApplied) "使用中" else if (isPrev) "预览中" else "点击预览", color = if (isApplied || isPrev) BatGold else InkSecondary, fontSize = 12.sp)
-                }
-                if (isApplied) {
-                    Icon(Icons.Filled.CheckCircle, contentDescription = "使用中", tint = BatGold)
+                repeat(columns - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
-    }
 
-    Text("自定义障碍槽位（端头与柱身分别上传保存）", color = BatGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onPreviewObstacle(customObstacle.id) }
-            .testTag("obstacle_card_custom_pipe"),
-        colors = CardDefaults.cardColors(containerColor = GothamSurface),
-        border = BorderStroke(
-            if (previewObstacleId == customObstacle.id || appState.selectedObstacleId == customObstacle.id) 2.dp else 1.dp,
-            if (previewObstacleId == customObstacle.id) BatGold else GothamBorder
-        ),
-        shape = RoundedCornerShape(10.dp)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(width = 52.dp, height = 66.dp).background(GothamMidnight, RoundedCornerShape(6.dp)).padding(3.dp),
-                contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            val capStatus = if (appState.customPipeCapPath != null) "已上传" else "未上传"
+            val bodyStatus = if (appState.customPipeBodyPath != null) "已上传" else "未上传"
+            CustomUploadTile(
+                title = "上传障碍端头",
+                subtitle = "128×256 · 透明 PNG · $capStatus",
+                onClick = onUploadCap,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("upload_custom_pipe_cap_button")
+            )
+            CustomUploadTile(
+                title = "上传障碍柱身",
+                subtitle = "128×128 · 透明 PNG · $bodyStatus",
+                onClick = onUploadBody,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("upload_custom_pipe_body_button")
+            )
+        }
+
+        if (appState.customPipeCapPath != null && appState.customPipeBodyPath != null) {
+            val customPipe = ObstacleSkin.Custom(appState.customPipeCapPath, appState.customPipeBodyPath)
+            SkinGridCard(
+                name = customPipe.name,
+                isSelected = previewId == ObstacleSkin.CUSTOM_ID,
+                onClick = { onSelectPreview(ObstacleSkin.CUSTOM_ID) },
+                modifier = Modifier
+                    .fillMaxWidth(0.5f)
+                    .testTag("obstacle_card_custom_pipe")
             ) {
-                PipePairPreviewBox(obstacle = customObstacle, modifier = Modifier.fillMaxSize())
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("自定义障碍", color = InkPrimary, fontWeight = FontWeight.Bold)
-                val capStatus = if (appState.customPipeCapPath != null) "端头已上传" else "端头未上传"
-                val bodyStatus = if (appState.customPipeBodyPath != null) "柱身已上传" else "柱身未上传"
-                Text("$capStatus · $bodyStatus", color = InkSecondary, fontSize = 12.sp)
+                PipeSkinSideBySidePreview(obstacle = customPipe, modifier = Modifier.fillMaxSize())
             }
         }
     }
-
-    AssetSpecCard(
-        slot = CustomAssetSlot.PIPE_CAP,
-        onPickFile = onUploadCap,
-        buttonText = if (appState.customPipeCapPath == null) "上传自定义障碍端头" else "替换自定义障碍端头",
-        buttonTestTag = "upload_custom_pipe_cap_button"
-    )
-
-    AssetSpecCard(
-        slot = CustomAssetSlot.PIPE_BODY,
-        onPickFile = onUploadBody,
-        buttonText = if (appState.customPipeBodyPath == null) "上传自定义障碍柱身" else "替换自定义障碍柱身",
-        buttonTestTag = "upload_custom_pipe_body_button"
-    )
 }
 
 @Composable
-private fun BackgroundCategoryContent(
+private fun BackgroundGridContent(
+    columns: Int,
     appState: AppSettingsState,
-    previewBackgroundId: String?,
-    onPreviewBackground: (String) -> Unit,
-    onConfirmApply: (String) -> Unit,
-    onCancelPreview: () -> Unit,
-    onRestoreDefaultBackground: () -> Unit,
+    previewId: String,
+    onSelectPreview: (String) -> Unit,
     onUploadBg: () -> Unit
 ) {
     val context = LocalContext.current
-    val activeBg = appState.resolveActiveBackground()
-    val customBg = BackgroundSkin.Custom(appState.customBgPath)
-    val allBgs: List<BackgroundSkin> = BackgroundSkin.builtIns + customBg
-    val previewSkin = previewBackgroundId?.let { id -> allBgs.find { it.id == id } }
-    val shown = previewSkin ?: activeBg
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BackgroundSkin.builtIns.chunked(columns).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rowItems.forEach { bg ->
+                    val bmp = remember(bg.resId) { BitmapLoader.loadDrawable(context, bg.resId) }
+                    SkinGridCard(
+                        name = bg.name,
+                        isSelected = previewId == bg.id,
+                        onClick = { onSelectPreview(bg.id) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("bg_card_${bg.id}")
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawImage(
+                                image = bmp,
+                                srcOffset = IntOffset.Zero,
+                                srcSize = IntSize(bmp.width, bmp.height),
+                                dstOffset = IntOffset.Zero,
+                                dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), size.height.roundToInt().coerceAtLeast(1)),
+                                filterQuality = FilterQuality.None
+                            )
+                        }
+                    }
+                }
+                repeat(columns - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = GothamSurface),
-        border = BorderStroke(1.5.dp, if (previewSkin != null) BatGold else GothamBorder),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = if (previewSkin != null) "预览背景（需点击确认才正式应用）" else "当前已应用背景：${activeBg.name}",
-                color = if (previewSkin != null) BatGold else InkSecondary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CustomUploadTile(
+                title = "自定义背景",
+                subtitle = "PNG · 推荐 2160×1920（9:8）\n最低建议 1080×960",
+                onClick = onUploadBg,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("upload_custom_bg_button")
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            if (appState.customBgPath != null) {
+                val customBg = BackgroundSkin.Custom(appState.customBgPath)
+                SkinGridCard(
+                    name = customBg.name,
+                    isSelected = previewId == BackgroundSkin.CUSTOM_ID,
+                    onClick = { onSelectPreview(BackgroundSkin.CUSTOM_ID) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("bg_card_custom_bg")
+                ) {
+                    PixelBackgroundBackdrop(
+                        backgroundSkin = customBg,
+                        modifier = Modifier.fillMaxSize(),
+                        scrimAlpha = 0f
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+
+        if (previewId == BackgroundSkin.CUSTOM_ID && appState.customBgPath != null) {
+            FlootBox(
+                backgroundColor = FlootCard,
+                borderColor = FlootBorderCard,
+                borderWidth = 1.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(modifier = Modifier.size(width = 88.dp, height = 64.dp)) {
+                        PixelBackgroundBackdrop(
+                            backgroundSkin = BackgroundSkin.Custom(appState.customBgPath),
+                            modifier = Modifier.fillMaxSize(),
+                            scrimAlpha = 0f
+                        )
+                    }
+                    Text(
+                        text = "自定义背景 · 预览",
+                        color = FlootGoldAccent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkinGridCard(
+    name: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    artContent: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .background(FlootCard)
+            .border(1.dp, if (isSelected) FlootGoldAccent else FlootBorderCard)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(8.dp)
+    ) {
+        Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(150.dp)
-                    .border(1.dp, GothamBorder, RoundedCornerShape(8.dp))
-            ) {
-                PixelBackgroundBackdrop(
-                    backgroundSkin = shown,
-                    modifier = Modifier.fillMaxSize(),
-                    scrimAlpha = 0f
-                )
-            }
-            if (shown is BackgroundSkin.BuiltIn && shown.seamlessNote != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "素材说明：${shown.seamlessNote}（已保持原始素材未修改）",
-                    color = InkSecondary,
-                    fontSize = 11.sp
-                )
-            }
-            if (previewSkin != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                val canApply = previewSkin !is BackgroundSkin.Custom || previewSkin.filePath != null
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = onCancelPreview,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        border = BorderStroke(1.dp, GothamBorder)
-                    ) {
-                        Text("取消预览", color = InkPrimary)
-                    }
-                    Button(
-                        onClick = { onConfirmApply(previewSkin.id) },
-                        enabled = canApply,
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("confirm_bg_apply"),
-                        colors = ButtonDefaults.buttonColors(containerColor = BatGold, contentColor = GothamMidnight)
-                    ) {
-                        Text(if (canApply) "确认应用" else "请先上传背景", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
-
-    OutlinedButton(
-        onClick = onRestoreDefaultBackground,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .testTag("restore_default_bg_button"),
-        border = BorderStroke(1.dp, BatGold)
-    ) {
-        Text("恢复默认背景（01号）", color = BatGold, fontWeight = FontWeight.Bold)
-    }
-
-    Text("内置 8 张背景（点击预览）", color = InkSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-
-    BackgroundSkin.builtIns.chunked(2).forEach { rowItems ->
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            rowItems.forEach { bg ->
-                val bmp = remember(bg.resId) { BitmapLoader.loadDrawable(context, bg.resId) }
-                val isApplied = appState.selectedBackgroundId == bg.id
-                val isPrev = previewBackgroundId == bg.id
-                Card(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onPreviewBackground(bg.id) }
-                        .testTag("bg_card_${bg.id}"),
-                    colors = CardDefaults.cardColors(containerColor = GothamSurface),
-                    border = BorderStroke(if (isPrev || isApplied) 2.dp else 1.dp, if (isPrev) BatGold else if (isApplied) InkPrimary else GothamBorder),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Column(modifier = Modifier.padding(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(86.dp)
-                                .background(GothamMidnight, RoundedCornerShape(6.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            PixelSquareBitmap(bitmap = bmp, modifier = Modifier.fillMaxSize())
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(bg.name, color = InkPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                        Text(
-                            text = if (isApplied) "使用中" else if (isPrev) "预览中" else "点击预览",
-                            color = if (isApplied || isPrev) BatGold else InkSecondary,
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    Text("自定义背景槽位 (PNG)", color = BatGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onPreviewBackground(customBg.id) }
-            .testTag("bg_card_custom_bg"),
-        colors = CardDefaults.cardColors(containerColor = GothamSurface),
-        border = BorderStroke(
-            if (previewBackgroundId == customBg.id || appState.selectedBackgroundId == customBg.id) 2.dp else 1.dp,
-            if (previewBackgroundId == customBg.id) BatGold else GothamBorder
-        ),
-        shape = RoundedCornerShape(10.dp)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val customBmp = remember(appState.customBgPath) { BitmapLoader.loadPngFile(appState.customBgPath) }
-            Box(
-                modifier = Modifier.size(64.dp).background(GothamMidnight, RoundedCornerShape(6.dp)),
+                    .height(110.dp)
+                    .background(FlootSkinArtBg)
+                    .clipToBounds()
+                    .padding(4.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (customBmp != null) {
-                    PixelSquareBitmap(bitmap = customBmp, modifier = Modifier.fillMaxSize())
-                } else {
-                    Text("未上传", color = InkSecondary, fontSize = 11.sp)
-                }
+                artContent()
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("自定义背景", color = InkPrimary, fontWeight = FontWeight.Bold)
-                Text(
-                    text = if (appState.selectedBackgroundId == customBg.id) "使用中" else if (appState.customBgPath != null) "已上传（点击预览）" else "尚未上传自定义背景",
-                    color = InkSecondary,
-                    fontSize = 12.sp
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = name,
+                color = Color(0xFFF7EDD4),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(4.dp)
+                .size(22.dp)
+                .background(if (isSelected) FlootGoldAccent else Color(0xAA172033))
+                .then(
+                    if (isSelected) Modifier else Modifier.border(1.dp, Color(0x55FFFFFF))
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = "已选中",
+                    tint = FlootBtnInk,
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }
     }
+}
 
-    AssetSpecCard(
-        slot = CustomAssetSlot.BACKGROUND_PNG,
-        onPickFile = onUploadBg,
-        buttonText = if (appState.customBgPath == null) "上传自定义背景 PNG" else "替换自定义背景 PNG",
-        buttonTestTag = "upload_custom_bg_button"
-    )
+@Composable
+private fun CustomUploadTile(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .defaultMinSize(minHeight = 148.dp)
+            .background(FlootCard)
+            .border(1.dp, FlootBorderCard)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Upload,
+                contentDescription = null,
+                tint = FlootGoldAccent,
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                text = title,
+                color = Color(0xFFF7EDD4),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = subtitle,
+                color = Color(0xFFAAB8C4),
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomNicknameEditorCard(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    testTag: String
+) {
+    var draft by remember(value) { mutableStateOf(value) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(FlootControlBg)
+            .border(1.dp, FlootBorderLight)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text(
+            text = label,
+            color = FlootGold,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 44.dp)
+                    .background(FlootInputBg)
+                    .border(BorderStroke(1.dp, FlootBorderInput))
+                    .padding(horizontal = 11.dp, vertical = 10.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (draft.isEmpty()) {
+                    Text(
+                        text = "先填写昵称，也可以稍后修改",
+                        color = Color(0xFF91A1B0),
+                        fontSize = 13.sp
+                    )
+                }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = { input ->
+                        val trimmed = input.take(CharacterSkin.MAX_CUSTOM_NICKNAME_LENGTH)
+                        draft = trimmed
+                        onValueChange(trimmed)
+                    },
+                    singleLine = true,
+                    textStyle = TextStyle(color = FlootInkBright, fontSize = 14.sp),
+                    cursorBrush = SolidColor(FlootGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(testTag)
+                )
+            }
+            Text(
+                text = "${draft.length}/8",
+                color = Color(0xFFAAB8C4),
+                fontSize = 11.sp
+            )
+        }
+    }
 }

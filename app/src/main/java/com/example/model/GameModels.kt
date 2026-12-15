@@ -21,10 +21,10 @@ enum class Difficulty(
     }
 }
 
-enum class SkinCategory(val title: String) {
-    VIGILANTE("义警"),
-    OBSTACLE("障碍"),
-    BACKGROUND("背景")
+enum class SkinCategory(val title: String, val desc: String, val icon: String) {
+    VIGILANTE("义警", "选择你的飞行搭档", "🦇"),
+    OBSTACLE("障碍", "更换飞行途中遇到的障碍", "▥"),
+    BACKGROUND("背景", "选择你的夜巡场景", "🌃")
 }
 
 sealed class CharacterSkin(
@@ -53,19 +53,19 @@ sealed class CharacterSkin(
         const val DEFAULT_ID = "bird_01"
         const val CUSTOM_PNG_ID = "custom_png"
         const val CUSTOM_GIF_ID = "custom_gif"
-        const val DEFAULT_CUSTOM_PNG_NAME = "自定义静态"
-        const val DEFAULT_CUSTOM_GIF_NAME = "自定义动态"
+        const val DEFAULT_CUSTOM_PNG_NAME = "静态自定义角色"
+        const val DEFAULT_CUSTOM_GIF_NAME = "动态自定义角色"
         const val MAX_CUSTOM_NICKNAME_LENGTH = 8
 
         val builtIns: List<BuiltIn> = listOf(
-            BuiltIn("bird_01", "蝙蝠侠_布鲁斯", R.drawable.bird_01),
-            BuiltIn("bird_02", "夜翼_迪克", R.drawable.bird_02),
-            BuiltIn("bird_03", "红头罩_杰森", R.drawable.bird_03),
-            BuiltIn("bird_04", "红罗宾_提姆", R.drawable.bird_04),
-            BuiltIn("bird_05", "罗宾_达米安", R.drawable.bird_05),
+            BuiltIn("bird_01", "蝙蝠侠", R.drawable.bird_01),
+            BuiltIn("bird_02", "夜翼", R.drawable.bird_02),
+            BuiltIn("bird_03", "红头罩", R.drawable.bird_03),
+            BuiltIn("bird_04", "红罗宾", R.drawable.bird_04),
+            BuiltIn("bird_05", "罗宾", R.drawable.bird_05),
             BuiltIn("bird_06", "超级小子_小乔", R.drawable.bird_06),
             BuiltIn("bird_07", "超级小子_康纳", R.drawable.bird_07),
-            BuiltIn("bird_08", "超人_克拉克", R.drawable.bird_08)
+            BuiltIn("bird_08", "超人", R.drawable.bird_08)
         )
     }
 }
@@ -92,10 +92,10 @@ sealed class ObstacleSkin(
         const val CUSTOM_ID = "custom_pipe"
 
         val builtIns: List<BuiltIn> = listOf(
-            BuiltIn("pipe_01", "哥谭亮窗大厦", R.drawable.pipe_01_cap, R.drawable.pipe_01_body),
-            BuiltIn("pipe_02", "暗夜蝙蝠塔", R.drawable.pipe_02_cap, R.drawable.pipe_02_body),
-            BuiltIn("pipe_03", "红头罩高塔", R.drawable.pipe_03_cap, R.drawable.pipe_03_body),
-            BuiltIn("pipe_04", "哨兵黄线塔", R.drawable.pipe_04_cap, R.drawable.pipe_04_body)
+            BuiltIn("pipe_01", "障碍物一", R.drawable.pipe_01_cap, R.drawable.pipe_01_body),
+            BuiltIn("pipe_02", "障碍物二", R.drawable.pipe_02_cap, R.drawable.pipe_02_body),
+            BuiltIn("pipe_03", "障碍物三", R.drawable.pipe_03_cap, R.drawable.pipe_03_body),
+            BuiltIn("pipe_04", "障碍物四", R.drawable.pipe_04_cap, R.drawable.pipe_04_body)
         )
     }
 }
@@ -121,21 +121,26 @@ sealed class BackgroundSkin(
         const val CUSTOM_ID = "custom_bg"
 
         val builtIns: List<BuiltIn> = listOf(
-            BuiltIn("bg_01", "01号 深红哥谭", R.drawable.bg_01, "底部边缘建筑轮廓存在轻微色差"),
-            BuiltIn("bg_02", "02号 炽红哥谭", R.drawable.bg_02, "底部边缘建筑轮廓存在轻微色差"),
-            BuiltIn("bg_03", "03号 霓虹幽蓝", R.drawable.bg_03, "底角存在极细微接缝像素"),
-            BuiltIn("bg_04", "04号 灰雾都市", R.drawable.bg_04),
-            BuiltIn("bg_05", "05号 暗红天际", R.drawable.bg_05),
-            BuiltIn("bg_06", "06号 赤红天际", R.drawable.bg_06),
-            BuiltIn("bg_07", "07号 墨绿天际", R.drawable.bg_07),
-            BuiltIn("bg_08", "08号 深蓝天际", R.drawable.bg_08)
+            BuiltIn("bg_01", "背景一", R.drawable.bg_01, "底部边缘建筑轮廓存在轻微色差"),
+            BuiltIn("bg_02", "背景二", R.drawable.bg_02, "底部边缘建筑轮廓存在轻微色差"),
+            BuiltIn("bg_03", "背景三", R.drawable.bg_03, "底角存在极细微接缝像素"),
+            BuiltIn("bg_04", "背景四", R.drawable.bg_04),
+            BuiltIn("bg_05", "背景五", R.drawable.bg_05),
+            BuiltIn("bg_06", "背景六", R.drawable.bg_06),
+            BuiltIn("bg_07", "背景七", R.drawable.bg_07),
+            BuiltIn("bg_08", "背景八", R.drawable.bg_08)
         )
     }
 }
 
+data class ScoreRecord(
+    val score: Int,
+    val date: String
+)
+
 data class DifficultyScores(
     val highScore: Int = 0,
-    val recentScores: List<Int> = emptyList()
+    val recentRecords: List<ScoreRecord> = emptyList()
 )
 
 data class AppSettingsState(
@@ -143,28 +148,39 @@ data class AppSettingsState(
     val selectedCharacterId: String = CharacterSkin.DEFAULT_ID,
     val selectedObstacleId: String = ObstacleSkin.DEFAULT_ID,
     val selectedBackgroundId: String = BackgroundSkin.DEFAULT_ID,
-    val customPngName: String = CharacterSkin.DEFAULT_CUSTOM_PNG_NAME,
+    val customPngName: String = "",
     val customPngPath: String? = null,
-    val customGifName: String = CharacterSkin.DEFAULT_CUSTOM_GIF_NAME,
+    val customGifName: String = "",
     val customGifPath: String? = null,
     val customPipeCapPath: String? = null,
     val customPipeBodyPath: String? = null,
     val customBgPath: String? = null,
     val customBgmPath: String? = null,
     val customBgmFileName: String? = null,
+    val customJumpSfxPath: String? = null,
+    val customJumpSfxName: String? = null,
+    val customCrashSfxPath: String? = null,
+    val customCrashSfxName: String? = null,
     val bgmEnabled: Boolean = true,
-    val bgmVolume: Float = 0.55f,
+    val bgmVolume: Float = 0.70f,
     val sfxEnabled: Boolean = true,
-    val sfxVolume: Float = 0.90f,
+    val sfxVolume: Float = 0.80f,
+    val masterVolume: Float = 0.85f,
     val scoresByDifficulty: Map<Difficulty, DifficultyScores> = Difficulty.entries.associateWith { DifficultyScores() }
 ) {
     fun resolveActiveCharacter(): CharacterSkin {
         return when (selectedCharacterId) {
             CharacterSkin.CUSTOM_PNG_ID -> if (customPngPath != null) {
-                CharacterSkin.CustomStaticPng(customPngName, customPngPath)
+                CharacterSkin.CustomStaticPng(
+                    name = customPngName.trim().ifEmpty { CharacterSkin.DEFAULT_CUSTOM_PNG_NAME },
+                    filePath = customPngPath
+                )
             } else CharacterSkin.builtIns.first()
             CharacterSkin.CUSTOM_GIF_ID -> if (customGifPath != null) {
-                CharacterSkin.CustomDynamicGif(customGifName, customGifPath)
+                CharacterSkin.CustomDynamicGif(
+                    name = customGifName.trim().ifEmpty { CharacterSkin.DEFAULT_CUSTOM_GIF_NAME },
+                    filePath = customGifPath
+                )
             } else CharacterSkin.builtIns.first()
             else -> CharacterSkin.builtIns.find { it.id == selectedCharacterId } ?: CharacterSkin.builtIns.first()
         }

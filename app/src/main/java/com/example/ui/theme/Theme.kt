@@ -4,31 +4,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 private val NightPatrolColorScheme = darkColorScheme(
-    primary = BatGold,
-    onPrimary = GothamMidnight,
-    primaryContainer = GothamSurfaceVariant,
-    onPrimaryContainer = BatGold,
-    secondary = VigilanteCrimson,
-    onSecondary = InkPrimary,
-    secondaryContainer = Color(0xFF3B151D),
-    onSecondaryContainer = InkPrimary,
-    tertiary = NightwingBlue,
-    background = GothamMidnight,
-    onBackground = InkPrimary,
-    surface = GothamSurface,
-    onSurface = InkPrimary,
-    surfaceVariant = GothamSurfaceVariant,
-    onSurfaceVariant = InkSecondary,
-    outline = GothamBorder,
-    error = Color(0xFFFF5A5F),
-    onError = GothamMidnight
+    primary = FlootGoldBtn,
+    onPrimary = FlootBtnInk,
+    primaryContainer = FlootControlBg,
+    onPrimaryContainer = FlootGold,
+    secondary = FlootCardAlt,
+    onSecondary = FlootInkLight,
+    secondaryContainer = FlootCard,
+    onSecondaryContainer = FlootInk,
+    tertiary = FlootGoldAccent,
+    background = FlootBg,
+    onBackground = FlootInk,
+    surface = FlootCard,
+    onSurface = FlootInk,
+    surfaceVariant = FlootControlBg,
+    onSurfaceVariant = FlootInkMuted,
+    outline = FlootBorder,
+    error = FlootDanger,
+    onError = FlootBg
 )
 
 val NightPatrolTypography = Typography(
@@ -36,13 +35,12 @@ val NightPatrolTypography = Typography(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 30.sp,
-        letterSpacing = 2.sp
+        letterSpacing = 1.sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        letterSpacing = 1.sp
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 24.sp
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -57,8 +55,9 @@ val NightPatrolTypography = Typography(
     ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Bold,
-        fontSize = 12.sp
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        letterSpacing = 1.5.sp
     )
 )
 

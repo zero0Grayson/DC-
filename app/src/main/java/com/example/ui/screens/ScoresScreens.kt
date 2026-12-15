@@ -1,36 +1,28 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,261 +40,153 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AppSettingsState
 import com.example.model.Difficulty
-import com.example.ui.theme.BatGold
-import com.example.ui.theme.GothamBorder
-import com.example.ui.theme.GothamMidnight
-import com.example.ui.theme.GothamSurface
-import com.example.ui.theme.InkPrimary
-import com.example.ui.theme.InkSecondary
+import com.example.model.DifficultyScores
+import com.example.ui.components.FlootAppShell
+import com.example.ui.components.FlootSubPageHeader
+import com.example.ui.theme.FlootBorderLight
+import com.example.ui.theme.FlootBtnInk
+import com.example.ui.theme.FlootCard
+import com.example.ui.theme.FlootCardAlt
+import com.example.ui.theme.FlootControlBg
+import com.example.ui.theme.FlootGold
+import com.example.ui.theme.FlootGoldBorder
+import com.example.ui.theme.FlootGoldBtn
+import com.example.ui.theme.FlootGoldResult
+import com.example.ui.theme.FlootInk
+import com.example.ui.theme.FlootInkDim
+import com.example.ui.theme.FlootInkMuted
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HighScoresScreen(
+fun RecordsScreen(
     appState: AppSettingsState,
     onPlayButtonSfx: () -> Unit,
-    onBack: () -> Unit
+    onBackToHome: () -> Unit
 ) {
     BackHandler {
         onPlayButtonSfx()
-        onBack()
+        onBackToHome()
     }
 
-    var viewedDifficulty by remember(appState.selectedDifficulty) {
-        mutableStateOf(appState.selectedDifficulty)
-    }
+    var recordDifficulty by remember { mutableStateOf(appState.selectedDifficulty) }
+    val diffScores = appState.scoresByDifficulty[recordDifficulty] ?: DifficultyScores()
 
-    Scaffold(
-        containerColor = GothamMidnight,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                title = { Text("历史最高分", fontWeight = FontWeight.Bold, color = BatGold) },
-                navigationIcon = {
-                    IconButton(
-                        onClick = { onPlayButtonSfx(); onBack() },
-                        modifier = Modifier.testTag("high_scores_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = InkPrimary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = GothamSurface)
-            )
-        }
-    ) { innerPadding ->
+    FlootAppShell(onLogoClick = {
+        onPlayButtonSfx()
+        onBackToHome()
+    }) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .widthIn(max = 680.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(top = 18.dp, bottom = 36.dp)
         ) {
+            FlootSubPageHeader(
+                backLabel = "返回主菜单",
+                kicker = "FLIGHT LOG",
+                title = "巡逻记录",
+                subtitle = "最近20次挑战成绩",
+                onBack = {
+                    onPlayButtonSfx()
+                    onBackToHome()
+                },
+                backTestTag = "records_back_button"
+            )
+
+            // Difficulty tabs
+            DifficultyButtonGrid(
+                selectedDifficulty = recordDifficulty,
+                onSelect = { level ->
+                    onPlayButtonSfx()
+                    recordDifficulty = level
+                },
+                testTagPrefix = "records_diff"
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Best Score Highlight Card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(FlootCardAlt)
+                    .border(1.dp, Color(0xFF63788C))
+                    .padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.EmojiEvents,
+                    contentDescription = null,
+                    tint = FlootGold,
+                    modifier = Modifier.size(30.dp)
+                )
+                Column {
+                    Text(
+                        text = "${recordDifficulty.displayName} · 历史最高分",
+                        color = FlootInkMuted,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "${diffScores.highScore}",
+                        color = FlootGoldResult,
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.testTag("records_best_score")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // History list
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 560.dp)
+                    .background(FlootCard)
             ) {
-                DifficultySelectorRow(
-                    selected = viewedDifficulty,
-                    onSelect = {
-                        onPlayButtonSfx()
-                        viewedDifficulty = it
-                    }
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-
-                val currentHigh = appState.scoresByDifficulty[viewedDifficulty]?.highScore ?: 0
-                val recentCount = appState.scoresByDifficulty[viewedDifficulty]?.recentScores?.size ?: 0
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = GothamSurface),
-                    border = BorderStroke(1.5.dp, BatGold),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Column(
+                if (diffScores.recentRecords.isEmpty()) {
+                    Text(
+                        text = "这个难度还没有记录，开始第一次挑战吧。",
+                        color = FlootInkDim,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "当前查看难度：${viewedDifficulty.displayName}",
-                            color = BatGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            modifier = Modifier.testTag("high_scores_difficulty_label")
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "$currentHigh",
-                            color = InkPrimary,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 52.sp,
-                            modifier = Modifier.testTag("high_score_value")
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "最近记录局数：$recentCount 次",
-                            color = InkSecondary,
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-                Text("各难度最高分总览", color = InkSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Difficulty.entries.forEach { diff ->
-                    val score = appState.scoresByDifficulty[diff]?.highScore ?: 0
-                    val isViewed = diff == viewedDifficulty
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        colors = CardDefaults.cardColors(containerColor = GothamSurface),
-                        border = BorderStroke(1.dp, if (isViewed) BatGold else GothamBorder),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
+                            .padding(30.dp)
+                    )
+                } else {
+                    diffScores.recentRecords.forEachIndexed { index, entry ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(15.dp)
+                                .testTag("record_row_$index"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Text(
-                                text = diff.displayName,
-                                color = if (isViewed) BatGold else InkPrimary,
-                                fontWeight = FontWeight.Bold
+                                text = "#${(index + 1).toString().padStart(2, '0')}",
+                                color = FlootInkDim,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp
                             )
                             Text(
-                                text = "$score 分",
-                                color = InkPrimary,
-                                fontFamily = FontFamily.Monospace,
+                                text = "${entry.score} 分",
+                                color = FlootInk,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = entry.date,
+                                color = FlootInkDim,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp
                             )
                         }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun RecentScoresScreen(
-    appState: AppSettingsState,
-    onPlayButtonSfx: () -> Unit,
-    onBack: () -> Unit
-) {
-    BackHandler {
-        onPlayButtonSfx()
-        onBack()
-    }
-
-    var viewedDifficulty by remember(appState.selectedDifficulty) {
-        mutableStateOf(appState.selectedDifficulty)
-    }
-
-    val recentScores = appState.scoresByDifficulty[viewedDifficulty]?.recentScores ?: emptyList()
-
-    Scaffold(
-        containerColor = GothamMidnight,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                title = { Text("最近20次成绩", fontWeight = FontWeight.Bold, color = BatGold) },
-                navigationIcon = {
-                    IconButton(
-                        onClick = { onPlayButtonSfx(); onBack() },
-                        modifier = Modifier.testTag("recent_scores_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = InkPrimary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = GothamSurface)
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .fillMaxSize()
-            ) {
-                DifficultySelectorRow(
-                    selected = viewedDifficulty,
-                    onSelect = {
-                        onPlayButtonSfx()
-                        viewedDifficulty = it
-                    }
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "当前查看难度：${viewedDifficulty.displayName}（最多保留最近 20 次）",
-                    color = BatGold,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    modifier = Modifier.testTag("recent_scores_difficulty_label")
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                if (recentScores.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "该难度暂无夜巡成绩，快去挑战吧！",
-                            color = InkSecondary,
-                            fontSize = 15.sp
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        itemsIndexed(recentScores) { index, score ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = GothamSurface),
-                                border = BorderStroke(1.dp, if (index == 0) BatGold else GothamBorder),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (index == 0) "第 1 条（最新）" else "第 ${index + 1} 条",
-                                        color = if (index == 0) BatGold else InkSecondary,
-                                        fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                    Text(
-                                        text = "$score 分",
-                                        color = InkPrimary,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp
-                                    )
-                                }
-                            }
+                        if (index < diffScores.recentRecords.lastIndex) {
+                            HorizontalDivider(color = Color(0x16FFFFFF), thickness = 1.dp)
                         }
                     }
                 }
@@ -310,43 +196,39 @@ fun RecentScoresScreen(
 }
 
 @Composable
-private fun DifficultySelectorRow(
-    selected: Difficulty,
-    onSelect: (Difficulty) -> Unit
+fun DifficultyButtonGrid(
+    selectedDifficulty: Difficulty,
+    onSelect: (Difficulty) -> Unit,
+    testTagPrefix: String,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Difficulty.entries.forEach { diff ->
-            val isSel = diff == selected
-            FilterChip(
-                selected = isSel,
-                onClick = { onSelect(diff) },
-                label = {
-                    Text(
-                        text = diff.displayName,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = GothamSurface,
-                    labelColor = InkPrimary,
-                    selectedContainerColor = BatGold,
-                    selectedLabelColor = GothamMidnight
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isSel,
-                    borderColor = GothamBorder,
-                    selectedBorderColor = BatGold
-                ),
+        Difficulty.entries.forEach { level ->
+            val active = level == selectedDifficulty
+            Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
-            )
+                    .defaultMinSize(minHeight = 48.dp)
+                    .background(if (active) FlootGoldBtn else FlootControlBg)
+                    .border(
+                        width = if (active) 2.dp else 1.dp,
+                        color = if (active) FlootGoldBorder else FlootBorderLight
+                    )
+                    .clickable(role = Role.Button) { onSelect(level) }
+                    .padding(horizontal = 4.dp, vertical = 8.dp)
+                    .testTag("${testTagPrefix}_${level.id}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = level.displayName,
+                    color = if (active) FlootBtnInk else Color(0xFFD6E0E7),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
         }
     }
 }

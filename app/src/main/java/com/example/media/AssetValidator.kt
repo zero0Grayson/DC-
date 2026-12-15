@@ -357,21 +357,20 @@ object AssetValidator {
         } else null
     }
 
-    fun validateAudio(context: Context, uri: Uri): AudioValidationResult {
+    fun validateAudio(context: Context, uri: Uri, isSfx: Boolean = false): AudioValidationResult {
         val bytes = readBytesFromUri(context, uri)
             ?: return AudioValidationResult.Invalid(
                 errorMessage = "无法读取所选音频文件。",
                 suggestion = "请重新选择有效的 MP3、WAV 或 OGG 音频文件。"
             )
-        val displayName = queryFileName(context, uri) ?: "custom_bgm"
+        val displayName = queryFileName(context, uri) ?: if (isSfx) "custom_sfx" else "custom_bgm"
         val ext = detectAudioFormat(bytes, displayName, context.contentResolver.getType(uri))
             ?: return AudioValidationResult.Invalid(
                 errorMessage = "音频格式不受支持（当前文件：$displayName）。",
                 suggestion = "仅支持 MP3、WAV、OGG 格式，请转换格式后重试。"
             )
 
-        // Write to a temporary cache file to verify duration and decodability with MediaMetadataRetriever
-        val tempFile = java.io.File.createTempFile("bgm_check_", ".$ext", context.cacheDir)
+        val tempFile = java.io.File.createTempFile("audio_check_", ".$ext", context.cacheDir)
         return try {
             tempFile.writeBytes(bytes)
             val retriever = MediaMetadataRetriever()
@@ -386,11 +385,13 @@ object AssetValidator {
                         suggestion = "请确认文件可正常播放后再上传。"
                     )
                 }
-                if (durationMs < 10_000L || durationMs > 300_000L) {
-                    val sec = durationMs / 1000
+                val minMs = if (isSfx) 100L else 10_000L
+                val maxMs = if (isSfx) 3_000L else 300_000L
+                if (durationMs < minMs || durationMs > maxMs) {
+                    val secText = String.format("%.1f", durationMs / 1000f)
                     return AudioValidationResult.Invalid(
-                        errorMessage = "音频时长不符合要求（当前约 ${sec} 秒）。",
-                        suggestion = "背景音乐时长必须在 10 秒至 5 分钟（300 秒）之间。"
+                        errorMessage = "音频时长不符合要求（当前约 ${secText} 秒）。",
+                        suggestion = if (isSfx) "音效时长必须在 0.1 秒至 3 秒之间。" else "背景音乐时长必须在 10 秒至 5 分钟（300 秒）之间。"
                     )
                 }
                 AudioValidationResult.Valid(

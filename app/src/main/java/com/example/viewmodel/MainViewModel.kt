@@ -23,6 +23,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+enum class AudioUploadKind {
+    BGM,
+    JUMP_SFX,
+    CRASH_SFX
+}
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repo = GamePreferencesRepository(application)
@@ -37,11 +43,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _pendingImageUpload = MutableStateFlow<Pair<CustomAssetSlot, ImageValidationResult>?>(null)
     val pendingImageUpload: StateFlow<Pair<CustomAssetSlot, ImageValidationResult>?> = _pendingImageUpload.asStateFlow()
 
-    private val _pendingAudioUpload = MutableStateFlow<AudioValidationResult?>(null)
-    val pendingAudioUpload: StateFlow<AudioValidationResult?> = _pendingAudioUpload.asStateFlow()
-
-    private val _isValidatingUpload = MutableStateFlow(false)
-    val isValidatingUpload: StateFlow<Boolean> = _isValidatingUpload.asStateFlow()
+    private val _pendingAudioUpload = MutableStateFlow<Pair<AudioUploadKind, AudioValidationResult>?>(null)
+    val pendingAudioUpload: StateFlow<Pair<AudioUploadKind, AudioValidationResult>?> = _pendingAudioUpload.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -51,7 +54,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     bgmVolume = state.bgmVolume,
                     customBgmPath = state.customBgmPath,
                     sfxEnabled = state.sfxEnabled,
-                    sfxVolume = state.sfxVolume
+                    sfxVolume = state.sfxVolume,
+                    masterVolume = state.masterVolume,
+                    customJumpSfxPath = state.customJumpSfxPath,
+                    customCrashSfxPath = state.customCrashSfxPath
                 )
             }
         }
@@ -115,8 +121,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repo.setSfxVolume(volume) }
     }
 
+    fun setMasterVolume(volume: Float) {
+        viewModelScope.launch { repo.setMasterVolume(volume) }
+    }
+
     fun restoreDefaultBgm() {
         viewModelScope.launch { repo.restoreDefaultBgm() }
+    }
+
+    fun restoreDefaultJumpSfx() {
+        viewModelScope.launch { repo.restoreDefaultSfx("jump") }
+    }
+
+    fun restoreDefaultCrashSfx() {
+        viewModelScope.launch { repo.restoreDefaultSfx("crash") }
     }
 
     fun recordScore(difficulty: Difficulty, score: Int) {
@@ -125,12 +143,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun validatePickedImage(uri: Uri, slot: CustomAssetSlot) {
         viewModelScope.launch {
-            _isValidatingUpload.value = true
             val result = withContext(Dispatchers.IO) {
                 AssetValidator.validateImage(getApplication(), uri, slot)
             }
             _pendingImageUpload.value = slot to result
-            _isValidatingUpload.value = false
         }
     }
 
@@ -163,21 +179,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _pendingImageUpload.value = null
     }
 
-    fun validatePickedAudio(uri: Uri) {
+    fun validatePickedAudio(uri: Uri, kind: AudioUploadKind) {
         viewModelScope.launch {
-            _isValidatingUpload.value = true
             val result = withContext(Dispatchers.IO) {
-                AssetValidator.validateAudio(getApplication(), uri)
+                AssetValidator.validateAudio(getApplication(), uri, isSfx = kind != AudioUploadKind.BGM)
             }
-            _pendingAudioUpload.value = result
-            _isValidatingUpload.value = false
+            _pendingAudioUpload.value = kind to result
         }
     }
 
     fun confirmAudioUpload() {
-        val result = _pendingAudioUpload.value as? AudioValidationResult.Valid ?: return
+        val pair = _pendingAudioUpload.value ?: return
+        val (kind, result) = pair
+        if (result !is AudioValidationResult.Valid) return
         viewModelScope.launch {
-            repo.saveCustomBgm(result.bytes, result.fileName, result.extension)
+            when (kind) {
+                AudioUploadKind.BGM -> repo.saveCustomBgm(result.bytes, result.fileName, result.extension)
+                AudioUploadKind.JUMP_SFX -> repo.saveCustomSfx("jump", result.bytes, result.fileName, result.extension)
+                AudioUploadKind.CRASH_SFX -> repo.saveCustomSfx("crash", result.bytes, result.fileName, result.extension)
+            }
             _pendingAudioUpload.value = null
         }
     }
