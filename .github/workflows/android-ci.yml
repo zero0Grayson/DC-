@@ -29,7 +29,7 @@ jobs:
       # Verifies gradle/wrapper/gradle-wrapper.jar against the known-good checksums, so a
       # swapped wrapper cannot slip in unnoticed.
       - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@v5
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
@@ -41,7 +41,7 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
 
       # app/build.gradle.kts signs the debug build with ${rootDir}/debug.keystore, which is
       # git-ignored. Without this step a clean checkout cannot assemble anything.
@@ -111,7 +111,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@v5
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
@@ -123,7 +123,7 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
 
       # app/build.gradle.kts signs the release build with ${rootDir}/my-upload-key.jks under the
       # alias "upload". Use the RELEASE_* repository secrets when they exist; otherwise mint a
