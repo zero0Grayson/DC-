@@ -29,4 +29,4 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Submit dependency graph
-        uses: gradle/actions/dependency-submission@v5
+        uses: gradle/actions/dependency-submission@v6
