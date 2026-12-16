@@ -1,0 +1,251 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, test and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # A newer push supersedes an in-flight verification run.
+    concurrency:
+      group: verify-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      # Required to upload the Android Lint SARIF report to code scanning.
+      security-events: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      # Verifies gradle/wrapper/gradle-wrapper.jar against the known-good checksums, so a
+      # swapped wrapper cannot slip in unnoticed.
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v5
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      # app/build.gradle.kts signs the debug build with ${rootDir}/debug.keystore, which is
+      # git-ignored. Without this step a clean checkout cannot assemble anything.
+      - name: Generate debug keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storetype PKCS12 \
+            -storepass android \
+            -keypass android \
+            -alias androiddebugkey \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Assemble debug
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      # Fails the build on any lint finding: warnings are errors in app/build.gradle.kts.
+      - name: Android Lint
+        run: ./gradlew :app:lintDebug --stacktrace
+
+      - name: Check formatting
+        run: ./gradlew spotlessCheck
+
+      # Only upload when lint actually produced a report; an earlier failure leaves no SARIF
+      # file and upload-sarif would then fail the job a second time.
+      - name: Upload lint SARIF
+        if: always() && hashFiles('app/build/reports/lint-results-debug.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: app/build/reports/lint-results-debug.sarif
+          category: android-lint
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
+          retention-days: 7
+
+  prerelease:
+    name: Build per-ABI APKs and publish pre-release
+    # Only green commits on main are published; the workflow can also be run by hand.
+    needs: verify
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Never cancel a publish halfway through: the old pre-releases are already deleted by then.
+    concurrency:
+      group: prerelease
+      cancel-in-progress: false
+    permissions:
+      # Required to delete the previous pre-release and create the new one.
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v5
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      # app/build.gradle.kts signs the release build with ${rootDir}/my-upload-key.jks under the
+      # alias "upload". Use the RELEASE_* repository secrets when they exist; otherwise mint a
+      # throwaway key so the build still succeeds, and say so in the release notes.
+      - name: Prepare signing key
+        id: signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+            store_password="$RELEASE_STORE_PASSWORD"
+            key_password="$RELEASE_KEY_PASSWORD"
+            ephemeral=false
+          else
+            store_password="$(openssl rand -hex 16)"
+            key_password="$store_password"
+            keytool -genkeypair \
+              -keystore my-upload-key.jks \
+              -storetype PKCS12 \
+              -storepass "$store_password" \
+              -keypass "$key_password" \
+              -alias upload \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Night Patrol CI,O=NightPatrol,C=US"
+            ephemeral=true
+          fi
+          {
+            echo "store_password=$store_password"
+            echo "key_password=$key_password"
+            echo "ephemeral=$ephemeral"
+          } >> "$GITHUB_OUTPUT"
+
+      # Produces app-armeabi-v7a-release.apk, app-arm64-v8a-release.apk,
+      # app-x86_64-release.apk and app-universal-release.apk (see the abi splits block).
+      - name: Assemble release APKs
+        env:
+          STORE_PASSWORD: ${{ steps.signing.outputs.store_password }}
+          KEY_PASSWORD: ${{ steps.signing.outputs.key_password }}
+        run: |
+          ./gradlew :app:assembleRelease \
+            -Papp.versionCode="${GITHUB_RUN_NUMBER}" \
+            -Papp.versionName="1.0.0-pre.${GITHUB_RUN_NUMBER}"
+
+      - name: Check all four APKs were produced
+        run: |
+          for apk in \
+            app-armeabi-v7a-release.apk \
+            app-arm64-v8a-release.apk \
+            app-x86_64-release.apk \
+            app-universal-release.apk
+          do
+            test -f "app/build/outputs/apk/release/$apk" || {
+              echo "::error::missing $apk"
+              exit 1
+            }
+          done
+          ls -l app/build/outputs/apk/release/*.apk
+
+      # The previous pre-release is replaced rather than accumulated. Tags are left in place so
+      # GitHub can still diff this build against the one before it when generating the notes.
+      - name: Delete every existing pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --paginate "repos/${{ github.repository }}/releases" \
+            --jq '.[] | select(.prerelease) | .id' |
+          while read -r release_id; do
+            echo "Deleting pre-release $release_id"
+            gh api --method DELETE "repos/${{ github.repository }}/releases/$release_id"
+          done
+
+      - name: Compose build summary
+        env:
+          EPHEMERAL_KEY: ${{ steps.signing.outputs.ephemeral }}
+        run: |
+          {
+            echo "## Build"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Commit | [\`${GITHUB_SHA::7}\`](https://github.com/${{ github.repository }}/commit/${GITHUB_SHA}) |"
+            echo "| Run | [#${GITHUB_RUN_NUMBER}](https://github.com/${{ github.repository }}/actions/runs/${GITHUB_RUN_ID}) |"
+            echo "| Version | \`1.0.0-pre.${GITHUB_RUN_NUMBER}\` (versionCode ${GITHUB_RUN_NUMBER}) |"
+            if [ "$EPHEMERAL_KEY" = "true" ]; then
+              echo "| Signed with | throwaway CI key — installs but cannot update over another build |"
+            else
+              echo "| Signed with | the \`RELEASE_KEYSTORE_BASE64\` repository secret |"
+            fi
+            echo
+            echo "## APKs"
+            echo
+            echo "| File | Size |"
+            echo "| --- | --- |"
+            for apk in app/build/outputs/apk/release/*.apk; do
+              echo "| \`$(basename "$apk")\` | $(( $(stat -c %s "$apk") / 1024 / 1024 )).$(( $(stat -c %s "$apk") / 1024 % 1024 * 10 / 1024 )) MB |"
+            done
+            echo
+            echo "\`app-universal-release.apk\` bundles every ABI (including 32-bit x86); the three"
+            echo "per-ABI APKs each carry only their own native libraries."
+            echo
+            echo "---"
+          } > build-info.md
+          cat build-info.md
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="pre-${GITHUB_RUN_NUMBER}"
+          # Passing both a body and generate_release_notes makes GitHub prepend the build
+          # summary to the auto-generated "What's Changed" notes.
+          gh api --method POST "repos/${{ github.repository }}/releases" \
+            -f tag_name="$tag" \
+            -f target_commitish="${GITHUB_SHA}" \
+            -f name="Night Patrol 1.0.0-pre.${GITHUB_RUN_NUMBER}" \
+            -f body="$(cat build-info.md)" \
+            -F prerelease=true \
+            -F generate_release_notes=true \
+            --jq .html_url
+          gh release upload "$tag" app/build/outputs/apk/release/*.apk

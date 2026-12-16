@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar" />
+    <!--
+      Compose owns all of the app's styling; this platform theme only has to give the window a
+      chrome-less starting point before the first frame is composed.
+    -->
+    <style name="Theme.NightPatrol" parent="android:Theme.DeviceDefault.NoActionBar" />
 </resources>
