@@ -4,7 +4,7 @@ kotlin = "2.5.0"
 composeBom = "2026.12.00"
 spotless = "8.12.0"
 
-androidxCoreKtx = "1.19.1"
+androidxCoreKtx = "1.20.0"
 androidxActivityCompose = "1.13.0"
 androidxLifecycle = "2.11.1"
 androidxNavigationCompose = "2.10.2"
